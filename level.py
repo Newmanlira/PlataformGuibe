@@ -24,13 +24,19 @@ class ItemPuloDuplo(pygame.sprite.Sprite):
         self.image.fill((255, 105, 180)) 
         self.rect = self.image.get_rect(center=(x, y))
 
-# NOVA CLASSE: O Checkpoint (Ponto de Renascimento)
 class Checkpoint(pygame.sprite.Sprite):
     def __init__(self, x, y):
         super().__init__()
         self.image = pygame.Surface((40, 40))
-        self.image.fill((255, 215, 0)) # Amarelo/Dourado
-        # Usamos bottomleft para ele ficar certinho em cima da plataforma
+        self.image.fill((255, 215, 0)) # Amarelo Dourado
+        self.rect = self.image.get_rect(bottomleft=(x, y))
+
+# NOVA CLASSE: O Portal para a Arena do Boss
+class Portal(pygame.sprite.Sprite):
+    def __init__(self, x, y):
+        super().__init__()
+        self.image = pygame.Surface((60, 90)) # Uma porta alta
+        self.image.fill((138, 43, 226))       # Cor Roxa (Purple)
         self.rect = self.image.get_rect(bottomleft=(x, y))
 
 class Level:
@@ -39,8 +45,10 @@ class Level:
         self.camera_x = 0; self.camera_y = 0
         self.vitoria = False
         
-        # Variável que guarda onde o jogador deve renascer
         self.spawn_atual = (50, 450)
+        
+        self.tempo_inicio = pygame.time.get_ticks()
+        self.fonte_timer = pygame.font.SysFont("Arial", 40, bold=True)
         
         try:
             self.fundo = pygame.image.load(CAMINHO_FUNDO).convert()
@@ -51,14 +59,14 @@ class Level:
         self.plataformas = pygame.sprite.Group()
         self.itens = pygame.sprite.Group()
         self.checkpoints = pygame.sprite.Group()
+        self.portais = pygame.sprite.Group() # Novo grupo de portais
         self.boss_grupo = pygame.sprite.GroupSingle()
         self.jogador_grupo = pygame.sprite.GroupSingle()
         
         self.montar_cenario()
-        self.gerar_itens() # Chamamos os itens separadamente agora
+        self.gerar_itens() 
 
     def gerar_itens(self):
-        """ Limpa e recria todos os itens da fase """
         self.itens.empty() 
         
         self.itens.add(ItemPuloDuplo(4450, 800))
@@ -133,34 +141,37 @@ class Level:
             Plataforma(12900, 100, 150, 20),
             Plataforma(13200, 400, 100, 20),
             Plataforma(13500, 700, 150, 20),
-            Plataforma(13900, 900, 200, 50),
+            Plataforma(13900, 900, 500, 50), # Aumentei o chão antes do Boss
 
-            Plataforma(14400, 900, 2500, 50), 
+            # ZONA 8: O Santuário Sombrio (Arena Fechada estilo Megaman)
+            Plataforma(14400, 900, 2000, 50), # Chão da Arena
+            Plataforma(14400, 100, 50, 850),  # Parede Esquerda (Tranca o jogador na sala)
+            Plataforma(16350, 100, 50, 850),  # Parede Direita
+            Plataforma(14400, 100, 2000, 50), # Teto da Arena
         ]
         self.plataformas.add(*layout)
         
-        # --- CHECKPOINTS ESPALHADOS PELO MAPA ---
-        # Posicionados no início de cada desafio grande
-        self.checkpoints.add(Checkpoint(2800, 400))  # Antes de cair na Fenda Profunda
-        self.checkpoints.add(Checkpoint(5200, -300)) # Antes dos Vãos Celestiais (Onde usa muito dash)
-        self.checkpoints.add(Checkpoint(9900, -100)) # Antes do Caminho das Nuvens
-        self.checkpoints.add(Checkpoint(14000, 900)) # No chão seguro, antes da arena do Boss
+        # --- OS CHECKPOINTS VOLTARAM! ---
+        self.checkpoints.add(Checkpoint(2800, 400))  
+        self.checkpoints.add(Checkpoint(5200, -300)) 
+        self.checkpoints.add(Checkpoint(9900, -100)) 
+        self.checkpoints.add(Checkpoint(13950, 900)) # Logo antes do Portal
         
-        self.boss_grupo.add(Boss(16000, 780))
+        # O PORTAL PARA A ARENA (Colocado um pouco antes da parede da sala)
+        self.portais.add(Portal(14200, 900))
+        
+        # O BOSS nasce no meio da sala fechada
+        self.boss_grupo.add(Boss(15500, 500))
 
     def renascer_jogador(self):
-        """ Função executada quando o jogador morre """
         jogador = self.jogador_grupo.sprite
-        # Volta para a posição salva no checkpoint
         jogador.rect.topleft = self.spawn_atual
         
-        # Zera a física e habilidades para evitar bugs
         jogador.direcao.y = 0
         jogador.velocidade_atual = VELOCIDADE_JOGADOR
         jogador.esta_dashing = False
         jogador.tem_pulo_duplo = False
         
-        # Recria os itens para você poder tentar o percurso novamente
         self.gerar_itens()
 
     def run(self):
@@ -168,7 +179,7 @@ class Level:
         boss = self.boss_grupo.sprite
         
         self.jogador_grupo.update()
-        self.boss_grupo.update()
+        self.boss_grupo.update(self.plataformas) 
         
         # Física X
         jogador.rect.x += jogador.direcao.x * jogador.velocidade_atual
@@ -187,30 +198,36 @@ class Level:
                 if jogador.direcao.y > 0: jogador.rect.bottom = p.rect.top; jogador.direcao.y = 0; jogador.no_chao = True
                 elif jogador.direcao.y < 0: jogador.rect.top = p.rect.bottom; jogador.direcao.y = 0
         
-        # --- ATUALIZAR CHECKPOINT ---
-        # Se tocar no bloco amarelo, salva a posição dele
+        # Checkpoints
         for check in self.checkpoints:
             if jogador.rect.colliderect(check.rect):
-                # Salva o X e Y, subindo um pouquinho para não prender no chão
                 self.spawn_atual = (check.rect.x, check.rect.y - 20)
+                
+        # --- LÓGICA DO PORTAL ---
+        for portal in self.portais:
+            if jogador.rect.colliderect(portal.rect):
+                # Teleporta o jogador pra dentro da Arena!
+                jogador.rect.topleft = (14500, 800)
+                # Salva o checkpoint lá dentro para não voltar no portal
+                self.spawn_atual = (14500, 800)
         
-        # Pegar Cubos Rosas
+        # Itens
         if pygame.sprite.spritecollide(jogador, self.itens, True): jogador.tem_pulo_duplo = True
         
-        # Derrotar o Boss
+        # Vitória
         if jogador.rect.colliderect(boss.rect) and boss.vivo:
             boss.morrer()
             self.vitoria = True
             
-        # --- MORTE POR QUEDA ---
+        # Morte
         if jogador.rect.y > ALTURA + 3000: 
-            self.renascer_jogador() # Agora chama a nova função!
+            self.renascer_jogador() 
 
-        # Atualizar a Câmera
+        # Câmera
         self.camera_x = jogador.rect.x - LARGURA//2
         self.camera_y = jogador.rect.y - ALTURA//2
 
-        # Desenhar o fundo infinito
+        # Desenhar tudo
         fx = -(self.camera_x % LARGURA)
         fy = -(self.camera_y * 0.1) % ALTURA 
         
@@ -219,9 +236,29 @@ class Level:
         self.tela.blit(self.fundo, (fx, fy - ALTURA))
         self.tela.blit(self.fundo, (fx + LARGURA, fy - ALTURA))
         
-        # Desenha os checkpoints também!
-        for c in self.checkpoints: self.tela.blit(c.image, (c.rect.x - self.camera_x, c.rect.y - self.camera_y))
+        # Desenha as plataformas primeiro, depois os objetos interativos por cima
         for p in self.plataformas: self.tela.blit(p.image, (p.rect.x - self.camera_x, p.rect.y - self.camera_y))
+        for c in self.checkpoints: self.tela.blit(c.image, (c.rect.x - self.camera_x, c.rect.y - self.camera_y))
+        for p_portal in self.portais: self.tela.blit(p_portal.image, (p_portal.rect.x - self.camera_x, p_portal.rect.y - self.camera_y))
         for i in self.itens: self.tela.blit(i.image, (i.rect.x - self.camera_x, i.rect.y - self.camera_y))
         self.tela.blit(boss.image, (boss.rect.x - self.camera_x, boss.rect.y - self.camera_y))
         self.tela.blit(jogador.image, (jogador.rect.x - self.camera_x, jogador.rect.y - self.camera_y))
+
+        # ==========================================
+        # DESENHAR O TIMER NA TELA
+        # ==========================================
+        if getattr(self, 'mostrar_timer', True): 
+            tempo_atual = pygame.time.get_ticks()
+            segundos_totais = (tempo_atual - self.tempo_inicio) // 1000
+            
+            minutos = segundos_totais // 60
+            segundos = segundos_totais % 60
+            
+            texto_timer = f"{minutos:02d}:{segundos:02d}"
+            
+            timer_sombra = self.fonte_timer.render(texto_timer, True, (0, 0, 0))
+            timer_cor = self.fonte_timer.render(texto_timer, True, (255, 255, 255))
+            
+            pos_x = LARGURA // 2 - timer_cor.get_width() // 2
+            self.tela.blit(timer_sombra, (pos_x + 3, 23)) 
+            self.tela.blit(timer_cor, (pos_x, 20))

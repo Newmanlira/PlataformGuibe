@@ -12,6 +12,13 @@ class Player(pygame.sprite.Sprite):
         self.animacoes = {'idle': [], 'correndo': []}
         self.frame_index = 0
         self.carregar_frames()
+        self.animacoes_esquerda = {
+            estado: [
+                pygame.transform.flip(frame, True, False)
+                for frame in frames
+            ]
+            for estado, frames in self.animacoes.items()
+        }
         
         self.image = self.animacoes['idle'][0] if self.animacoes['idle'] else pygame.Surface((72, 72))
         self.image.fill((200, 200, 200)) if not self.animacoes['idle'] else None
@@ -83,4 +90,4 @@ class Player(pygame.sprite.Sprite):
         if self.animacoes[estado]:
             self.frame_index = (self.frame_index + (0.4 if self.esta_dashing else 0.15)) % len(self.animacoes[estado])
             img = self.animacoes[estado][int(self.frame_index)]
-            self.image = pygame.transform.flip(img, True, False) if not self.olhando_direita else img
+            self.image = img if self.olhando_direita else self.animacoes_esquerda[estado][int(self.frame_index)]

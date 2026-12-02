@@ -20,8 +20,13 @@ class Plataforma(pygame.sprite.Sprite):
 class ItemPuloDuplo(pygame.sprite.Sprite):
     def __init__(self, x, y):
         super().__init__()
-        self.image = pygame.Surface((24, 24))
-        self.image.fill((255, 105, 180)) 
+        try:
+            img = pygame.image.load(CAMINHO_ITEM_PULO).convert_alpha()
+            self.image = pygame.transform.scale(img, (32, 32))
+        except:
+            self.image = pygame.Surface((24, 24))
+            self.image.fill((255, 105, 180)) 
+            
         self.rect = self.image.get_rect(center=(x, y))
 
 class Checkpoint(pygame.sprite.Sprite):

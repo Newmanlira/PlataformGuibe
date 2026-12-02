@@ -11,6 +11,13 @@ fonte_titulo = pygame.font.SysFont("Arial", 80, bold=True)
 fonte_texto = pygame.font.SysFont("Arial", 35, bold=True)
 fonte_pequena = pygame.font.SysFont("Arial", 20)
 
+# --- CARREGANDO A CARTOLA DO MENU ---
+try:
+    img_cartola = pygame.image.load(CAMINHO_CARTOLA).convert_alpha()
+    img_cartola = pygame.transform.scale(img_cartola, (85, 85)) # Ajuste do tamanho da cartola
+except:
+    img_cartola = None
+
 estado = "MENU"
 level = Level(tela)
 fundo_menu_x = 0
@@ -18,8 +25,7 @@ fundo_menu_x = 0
 menu_opcoes = ["Continue", "New Game", "Load Game", "Settings", "Credits"]
 opcao_selecionada = 1 
 
-# --- VARIÁVEIS DE CONFIGURAÇÃO GLOBAIS ---
-config_brilho = 60       # <-- COMEÇA ESCURO AGORA (60%)
+config_brilho = 60       
 config_som_ambiente = 100
 config_som_acoes = 100
 config_timer = True
@@ -56,7 +62,6 @@ while True:
                 
                 elif evento.key == pygame.K_LEFT:
                     if opcao_selecionada_settings == 0: 
-                        # Limite mínimo agora é 10%
                         config_brilho = max(10, config_brilho - 10) 
                     elif opcao_selecionada_settings == 1: 
                         config_som_ambiente = max(0, config_som_ambiente - 10)
@@ -67,7 +72,6 @@ while True:
                 
                 elif evento.key == pygame.K_RIGHT:
                     if opcao_selecionada_settings == 0: 
-                        # Limite máximo agora é 140%
                         config_brilho = min(140, config_brilho + 10) 
                     elif opcao_selecionada_settings == 1: 
                         config_som_ambiente = min(100, config_som_ambiente + 10)
@@ -90,7 +94,6 @@ while True:
 
     tela.fill((0, 0, 0))
 
-    # --- DESENHO DAS TELAS ---
     if estado == "MENU" or estado == "SETTINGS":
         fundo_menu_x -= 1
         if fundo_menu_x <= -LARGURA: fundo_menu_x = 0
@@ -103,10 +106,19 @@ while True:
         tela.blit(pelicula, (0, 0))
 
         if estado == "MENU":
+            # Coordenadas do título
             titulo_sombra = fonte_titulo.render("DARK FOREST", True, (100, 0, 100))
             titulo = fonte_titulo.render("DARK FOREST", True, (255, 105, 180)) 
-            tela.blit(titulo_sombra, (LARGURA//2 - titulo.get_width()//2 + 5, 85))
-            tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 80))
+            titulo_x = LARGURA//2 - titulo.get_width()//2
+            
+            tela.blit(titulo_sombra, (titulo_x + 5, 85))
+            tela.blit(titulo, (titulo_x, 80))
+
+            # --- DESENHANDO A CARTOLA ---
+            if img_cartola:
+                # Posiciona a cartola exatamente do lado esquerdo do D do título
+                # O Y em 55 faz ela ficar um pouco mais alta, dando efeito de pendurada
+                tela.blit(img_cartola, (titulo_x - 90, 55))
 
             for i, opcao in enumerate(menu_opcoes):
                 cor = (255, 105, 180) if i == opcao_selecionada else (120, 120, 120)
@@ -153,11 +165,8 @@ while True:
         txt_voltar = fonte_texto.render("Pressione ENTER para Voltar ao Menu", True, (255, 255, 255))
         tela.blit(txt_voltar, (LARGURA//2 - txt_voltar.get_width()//2, ALTURA//2 + 50))
 
-    # ==========================================
-    # APLICA O BRILHO (NOVA LÓGICA ATÉ 140%)
-    # ==========================================
+    # APLICA O BRILHO
     if config_brilho < 100:
-        # Menor que 100%: Escurece a tela (Preto)
         pelicula_brilho = pygame.Surface((LARGURA, ALTURA))
         pelicula_brilho.fill((0, 0, 0))
         alpha = int(255 * (100 - config_brilho) / 100)
@@ -165,7 +174,6 @@ while True:
         tela.blit(pelicula_brilho, (0, 0))
         
     elif config_brilho > 100:
-        # Maior que 100%: Clareia a tela (Branco)
         pelicula_brilho = pygame.Surface((LARGURA, ALTURA))
         pelicula_brilho.fill((255, 255, 255))
         alpha = int(255 * (config_brilho - 100) / 100)
@@ -174,3 +182,6 @@ while True:
 
     pygame.display.flip()
     clock.tick(FPS)
+    pygame.display.set_caption(
+        f"Dark Forest: Shadow Sentinel - {clock.get_fps():.1f} FPS"
+    )
